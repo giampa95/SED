@@ -2,7 +2,7 @@
 
 Monte Carlo Experiment (MCE) is a declarative description of *Monte Carlo Experiments* including model, runner settings, parameter uncertainty and sampling design.
 
-The current version of this declarative description is `0.1.1`.
+The current version of this declarative description is `0.1.2`.
 
 ## 1. Purpose and scope
 
@@ -10,9 +10,9 @@ An **MCE file** is an XML document that states *what* and *how* to simulate a mo
 
 The format is the contract between programs.
 
-1) A tool is used to configure the experiment writing the MCE file;
-2) A tool is used to run the preconfigured *Monte Carlo* experiment;
-3) A tool is used to analyze the results.
+1. A tool is used to configure the experiment writing the MCE file;
+2. A tool is used to run the preconfigured *Monte Carlo* experiment;
+3. A tool is used to analyze the results.
 
 The model formats originally in scope are *Modelica*, *Functional Mock-up Interface (FMI)*, and *System Structure and Parameterization (SSP)*. However, it can be extended to further model formats.
 
@@ -46,19 +46,18 @@ experiment                  name, schemaVersion
 │        └─ setting*        name, value
 ├─ design                   method
 │  ├─ samples?              number of runs (option "samples")
-│  ├─ parameterSamples?     samples of a single parameter (method = grid)
+│  ├─ parameterSamples?     levels per parameter (required when method = grid)
 │  ├─ boundary?             boundary included? (yes/no)
 │  ├─ seed?                 seed number
-│  ├─ skip?                 initial runs discarded (burn-in)
-│  ├─ start?                first run of the sequence (sequences only)
+│  ├─ start?                first run of the sequence (sequences only); earlier runs are discarded (burn-in)
 │  ├─ path?                 design file (method = file)
-│  └─ option*               name, value?, type?, or child option*
+│  └─ option*               name, value?, or child option*
 ├─ recording?
 │  ├─ start?                first recorded time
 │  ├─ interval?             recording interval
 │  └─ interpolation?        recording interpolation
 ├─ execution?
-│  ├─ timeout               maximum duration of one run, in seconds
+│  ├─ timeout?              maximum duration of one run, in seconds
 │  └─ parallel?             number of parallel simulations
 ├─ syntax?
 │  ├─ scopeSeparator        character to access hierarchical levels
@@ -70,8 +69,8 @@ experiment                  name, schemaVersion
 │  ├─ stochastic*           name
 │  │  ├─ distribution       type
 │  │  │  ├─ truncation?     lower, upper, probability, or sigma
-│  │  │  └─ option*         name, value?, type?, or child option*
-│  │  ├─ design?            parameter-level design overrides
+│  │  │  └─ option*         name, value?, or child option*
+│  │  ├─ design?            per-parameter overrides: parameterSamples, boundary
 │  │  └─ target+            environment?, scope
 │  ├─ correlated*           grouping of stochastic parameters
 │  │  ├─ list               stochastic entries
@@ -96,12 +95,12 @@ experiment                  name, schemaVersion
 
 In the following table, we describe the child elements.
 
-| Child element | Description |
-| --- | --- |
-| `author` | Optional. Free text. Author of the experiment. |
-| `date` | Optional. Creation date of the MCE file, in ISO 8601 format (`YYYY-MM-DD`). |
-| `tool` | Optional and repeatable. Tool used to configure or write the file, with attributes `name` and optional `version`. |
-| `comment` | Optional. Free text. |
+| Child element | Description                                                                                                       |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `author`      | Optional. Free text. Author of the experiment.                                                                    |
+| `date`        | Optional. Creation date of the MCE file, in ISO 8601 format (`YYYY-MM-DD`).                                       |
+| `tool`        | Optional and repeatable. Tool used to configure or write the file, with attributes `name` and optional `version`. |
+| `comment`     | Optional. Free text.                                                                                              |
 
 To conclude this Section, we present the following example of a `<provenance>` element.
 
@@ -116,7 +115,7 @@ To conclude this Section, we present the following example of a `<provenance>` e
 
 ### 3.3 `<simulation>`
 
-`<simulation>` describes the simulation settings in which each simulation runs. It contains one or more `<environment>` elements, each declaring its model and its runner. The assumption is that the co-simulation settings are already present within the communicating models.
+`<simulation>` describes the simulation settings in which each simulation runs. It contains one or more `<environment>` elements, each declaring its model and its runner. The assumption is that the co-simulation settings are already present within the communicating models. When several `<environment>` elements are declared, the simulation settings of each `<runner>` should agree with each other, e.g., the same stop time, so that the co-simulation runs consistently.
 
 #### 3.3.1 `<environment>`
 
@@ -127,18 +126,18 @@ To conclude this Section, we present the following example of a `<provenance>` e
 In the following table, we describe the default child elements.
 
 | Child element | Description |
-| -------------------- | --- |
+| ----- | ---- |
 | `<format>` | Describes the format of the model through the `name` and `version` attributes. Examples of `name` are `modelica`, `fmi`, `ssp`, `spice`. |
 | `<model>` | Describes the model through the `path` attribute. The optional child element `name` is needed by formats such as `modelica`, where the model is selected by name. |
 | `<resource>` | Optional and repeatable. Format-specific resource of the environment, with attributes `type` and `path`. |
-| `<runner>` | Runner that executes the model of this environment (Section 3.3.1.1). |
+| `<runner>` | Runner that executes the model of this environment |
 
-Model formats may need further resources, which are specific to each environment. They are declared with generic `<resource>` elements: the `type` attribute selects the resource kind from the model the format-specific vocabulary, and the `path` attribute gives its location. The following table lists some examples.
+Model formats may need further resources, which are specific to each environment. They are declared with generic `<resource>` elements: the `type` attribute selects the resource kind from the format-specific vocabulary, and the `path` attribute gives its location. The following table lists some examples.
 
-| Model format | Resource `type` | Description |
-| --- | --- | --- |
-| `modelica` | `package` | Path for a *Modelica* package. |
-| `ssp` | `ssv` | Path for a `.ssv` file, used as baseline values. |
+| Model format | Resource `type` | Description                                      |
+| ------------ | --------------- | ------------------------------------------------ |
+| `modelica`   | `package`       | Path for a *Modelica* package.                   |
+| `ssp`        | `ssv`           | Path for a `.ssv` file, used as baseline values. |
 
 To conclude this Section, we present the following examples of an `<environment>` element.
 
@@ -151,7 +150,7 @@ To conclude this Section, we present the following examples of an `<environment>
   <resource type="package" path="./packages/mechanics/package.mo"/>
   <runner name="OMPython">
     <setting name="startTime" value="0"/>
-    <setting name="stopTime" value="10"/>
+    <setting name="stopTime" value="5"/>
     <setting name="solver" value="dassl"/>
   </runner>
 </environment>
@@ -172,20 +171,20 @@ To conclude this Section, we present the following examples of an `<environment>
 
 Every `<environment>` declares exactly one `<runner>`.
 
-The `name` attribute selects the runner that executes the model of its `<environment>`. The childs `<setting>` entries, specified with `name` and `value`, set simulation settings from the runner's own vocabulary and are nested inside `<runner>`.
+The `name` attribute selects the runner that executes the model of its `<environment>`. The children `<setting>` entries, specified with `name` and `value`, set simulation settings from the runner's own vocabulary and are nested inside `<runner>`. In a co-simulation, settings that express the same concept across runners, such as the stop time, should agree.
 
 Examples of runners are presented in the table below.
 
-| Runner name | Model format | Settings |
-| --- | --- | --- |
-| `OMPython` | `modelica` | `startTime`, `stopTime`, `stepSize`, `tolerance`, `solver`, ... |
-| `Rumoca` | `modelica` | `t_end`, `dt`, ... |
-| `FMPy` | `fmi` | `start_time`, `stop_time`, `step_size`, `relative_tolerance`, `solver`, ... |
-| `OMSimulator` | `ssp`, `fmi` | `startTime`, `stopTime`, `tolerance`, ... |
-| `LTspice` | `spice` | `tstart`, `tstop`, `tstep`, ... |
-| `python` | any | user-defined |
-| `c` / `c++` | any | user-defined |
-| `rust` | any | user-defined |
+| Runner name   | Model format | Settings                                                                    |
+| ------------- | ------------ | --------------------------------------------------------------------------- |
+| `OMPython`    | `modelica`   | `startTime`, `stopTime`, `stepSize`, `tolerance`, `solver`, ...             |
+| `Rumoca`      | `modelica`   | `t_end`, `dt`, ...                                                          |
+| `FMPy`        | `fmi`        | `start_time`, `stop_time`, `step_size`, `relative_tolerance`, `solver`, ... |
+| `OMSimulator` | `ssp`, `fmi` | `startTime`, `stopTime`, `tolerance`, ...                                   |
+| `LTspice`     | `spice`      | `tstart`, `tstop`, `tstep`, ...                                             |
+| `python`      | any          | user-defined                                                                |
+| `c` / `c++`   | any          | user-defined                                                                |
+| `rust`        | any          | user-defined                                                                |
 
 To conclude this Section, we present the following example of a `<runner>` element.
 
@@ -201,20 +200,19 @@ To conclude this Section, we present the following example of a `<runner>` eleme
 
 `<design>` describes how the samples of the stochastic parameters are generated. It has one attribute, `method`: a generic method identifier, or namespaced `framework<sep>method`, where `<sep>` is the `methodSeparator` character declared in `<syntax>`.
 
-In the following table, we describe the child elements. Each native element is equivalent to an `option` with the same name; a key may use only one spelling.
+In the following table, we describe the child elements. Each native element is equivalent to an `option` with the same name; a key may use only one spelling. When `method` is namespaced with a custom framework, all children are preferably declared as `option` elements, including those that have a native spelling such as `samples`.
 
-| Child element | Description |
-| --- | --- |
-| `samples` | Number of runs. Not specified when `method` = `grid`. |
-| `parameterSamples` | Number of samples of a single parameter. Used when `method` = `grid`. |
-| `boundary` | `yes` or `no`. Whether the boundary points are included in the design. |
-| `seed` | Optional. Seed number. |
-| `skip` | Optional. Initial runs of a sequence that are discarded. |
-| `start` | Optional. Non-negative integer indicating the first run of the sequence. Only for extendable sequences. |
-| `path` | Path of the design file. Required when `method` = `file`, not used otherwise. |
-| `option` | Zero or more, recursive: `name` with `value` and optional `type` (`string` default; `int`, `float`, `bool`, `path`), or with child `option` elements. Leaf and branch are exclusive. Names are unique among siblings; valid paths are registered for the method. Unknown framework, method or path: the file is invalid. |
+| Child element      | Description                                                                                                                                   |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `samples`          | Number of runs. Not specified when `method` = `grid`.                                                                                         |
+| `parameterSamples` | Number of levels of each stochastic parameter. Required when `method` = `grid`, not used otherwise.                                           |
+| `boundary`         | `yes` or `no`. Whether the boundary points are included in the design.                                                                        |
+| `seed`             | Optional. Seed number.                                                                                                                        |
+| `start`            | Optional. Non-negative integer indicating the first run of the sequence; earlier runs are discarded (burn-in). Only for extendable sequences. |
+| `path`             | Path of the design file. Required when `method` = `file`, not used otherwise.                                                                 |
+| `option`           | Zero or more, recursive: `name` with `value`.                                                                                                 |
 
-With `method` = `corners`, each stochastic parameter takes the lower and upper bounds of its truncation interval (or of its support, for distributions with bounded support). With `method` = `grid`, `<samples>` is not specified and `<parameterSamples>` gives the number of levels of each parameter; the design is the full factorial of those levels. With `method` = `file`, `samples` must equal the number of data rows and the columns must match the stochastic parameter names exactly, in any order. With `method` = `none`, there is exactly one run and no `<stochastic>` or `<correlated>` may appear. With sequence methods, `seed` fixes the sequence and `start` with `samples` selects the starting sampling; with `lhs`, `grid` or `random`, `start` does not make sense.
+With `method` = `corners`, each stochastic parameter takes the lower and upper bounds of its truncation interval (or of its support, for distributions with bounded support). With `method` = `grid`, `<samples>` is not specified and `<parameterSamples>` gives the number of levels of each stochastic parameter; a parameter-level `<design>` override can change the number of levels and the boundary inclusion of a single parameter. The design is the full factorial of those levels. With `method` = `file`, `samples` must equal the number of data rows and the columns must match the stochastic parameter names exactly, in any order. With sequence methods, `seed` fixes the sequence and `start` with `samples` selects the first run of the sequence to use, discarding the earlier ones (burn-in); with `lhs`, `grid` or `random`, `start` does not make sense.
 
 To conclude this Section, we present the following examples of a `<design>` element.
 
@@ -227,8 +225,8 @@ To conclude this Section, we present the following examples of a `<design>` elem
 
 ```xml
 <design method="uqlab.akmcs">
-    <samples>200</samples>
-    <option name="max_iterations" value="50" type="int"/>
+    <option name="samples" value="200"/>
+    <option name="max_iterations" value="50"/>
     <option name="surrogate">
         <option name="type" value="kriging"/>
     </option>
@@ -242,7 +240,7 @@ To conclude this Section, we present the following examples of a `<design>` elem
 </design>
 ```
 
-Note that the `<design>` inside `<stochastic>` accepts the same children, inherits `method`, and overrides values per key for that parameter only.
+Note that the `<design>` inside `<stochastic>` accepts only the per-parameter settings `parameterSamples` and `boundary`, in native or `option` spelling. It inherits `method` from the experiment-level `<design>` and overrides values per key for that parameter only. The remaining children of `<design>` (`samples`, `seed`, `start`, `path`) describe the experiment as a whole and cannot be overridden per parameter.
 
 ### 3.5 `<recording>` - optional
 
@@ -250,10 +248,10 @@ Note that the `<design>` inside `<stochastic>` accepts the same children, inheri
 
 In the following table, we describe the child elements.
 
-| Child element | Description |
-| --- | --- |
-| `start` | First recorded time. |
-| `interval` | Recording interval. |
+| Child element   | Description                                                                                                       |
+| --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `start`         | First recorded time.                                                                                              |
+| `interval`      | Recording interval.                                                                                               |
 | `interpolation` | Recording interpolation, used when `interval` differs from the runner's interval. Examples are `linear` or `zoh`. |
 
 Note that these elements are useful when the user needs to save memory space.
@@ -274,10 +272,10 @@ To conclude this Section, we present the following example of a `<recording>` el
 
 In the following table, we describe the child elements.
 
-| Child element | Description |
-| --- | --- |
-| `timeout` | Optional. Maximum duration of one run, in seconds. |
-| `parallel` | Optional. Positive integer indicating the number of parallel simulations. When it is not declared, the simulations are executed sequentially. |
+| Child element | Description                                                                                                                                   |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `timeout`     | Optional. Maximum duration of one run, in seconds.                                                                                            |
+| `parallel`    | Optional. Positive integer indicating the number of parallel simulations. When it is not declared, the simulations are executed sequentially. |
 
 To conclude this Section, we present the following example of an `<execution>` element.
 
@@ -310,13 +308,13 @@ How the model hierarchy is addressed depends on the model format.
 - In the *Modelica* model format, the scope is fully specified by the format's own syntax. Hierarchical internal models and variables are accessed using the `.` character, at any depth of the hierarchy. Examples are `testbench.plant.motor.mass` and `testbench.plant.k[2]`.
 - In other model formats, access to the hierarchy is not guaranteed by the format's own syntax. For this reason, a character to access a deeper hierarchical level must be defined. This is done with `scopeSeparator`.
 
-In particular, `scopeSeparator` specifies the character used to access the hierarchical levels of the model in the `scope` attributes of all targets defined in `<parameters>` and `<signals>`.
+In particular, `scopeSeparator` specifies the character used to access the hierarchical levels of the model in the `scope` attributes of the targets defined in `<parameters>` and `<signals>`, for the model formats that do not provide their own hierarchical syntax. For *Modelica* targets, the scope keeps using the format's own `.` character and `scopeSeparator` does not apply.
 
-As a side note, the `.` character is not the right choice for every model format. For example, the *SSP* model format may contain variable names with dots. For this reason, the user needs to choose an alternative `scopeSeparator`, like `:`. Using the latter, a variable `myVariable` of a component `myComponent` can be accessed as `myComponent:myVariable`.
+As a side note, the `.` character is not the right choice for every model format. For example, the *SSP* model format may contain variable names with dots. For this reason, the user needs to choose an alternative `scopeSeparator`, like `:`. Using the latter, a variable `myVariable` of a component `myComponent` can be accessed as `myComponent:myVariable`. No default `scopeSeparator` is defined; it is suggested to choose a character that cannot appear in the format's variable names, like `:`. In particular, when *Modelica* environments are declared, `.` must not be chosen as `scopeSeparator`, since it conflicts with the *Modelica* scope syntax described above and would make scopes ambiguous.
 
 #### 3.7.2 `<methodSeparator>` - optional
 
-The `methodSeparator` declares the character used to separate framework and method in `method` and `type` values.
+The `methodSeparator` declares the character used to separate framework and method in `method` and `type` values. No default is defined; a suggested choice is `.`, as in the examples (e.g., `uqlab.akmcs`).
 
 ### 3.8 `<parameters>`
 
@@ -332,8 +330,8 @@ In addition, **`<correlated>`** blocks may appear inside `<parameters>`. They gr
 
 Every parameter has a unique `name` and one or more `<target scope="..."/>`.
 
-- `name` is the identity of the input for every consumer. It becomes the column or dataset name in results and the variable name in analysis libraries, so it must be unique across all parameters and signals (Section 3.9). No two parameters may share a target.
-- `<target environment="..." scope="..."/>` elements define the locations of the values to override. The syntax of `scope` is described in Section 3.7.
+- `name` is the identity of the input for every consumer. It becomes the column or dataset name in results and the variable name in analysis libraries, so it must be unique across all parameters and signals. No two parameters may share a target.
+- `<target environment="..." scope="..."/>` elements define the locations of the values to override. The syntax of `scope` is described in the related Section.
   - A parameter with several targets applies the same value to several places.
   - Every target must exist in the model and be settable.
   - The `environment` attribute names the environment the target refers to, and precedes `scope`. When `<simulation>` declares a single `<environment>`, it is optional and defaults to it; when several environments are declared, every target must specify one.
@@ -355,7 +353,7 @@ An example of a `<constant>` parameter is presented below.
 
 `<stochastic name="...">` is a random variable parameter with a `<distribution>`, sampled at each *Monte Carlo* run, that overrides the model's default value/values.
 
-A `<stochastic>` parameter may additionally contain a `<design>` element with parameter-level overrides of the experiment-level `<design>` settings, e.g., `parameterSamples` and `boundary`, as reported in the example below.
+A `<stochastic>` parameter may additionally contain a `<design>` element with per-parameter overrides of the experiment-level `<design>` settings. Only the per-parameter settings `parameterSamples` and `boundary` can be overridden, as reported in the example below.
 
 ```xml
 <stochastic name="damping">
@@ -378,7 +376,7 @@ A `<stochastic>` parameter may additionally contain a `<design>` element with pa
 
 `<distribution>` is an element which defines a distribution with its own parameters. The distribution family is selected by the `type` attribute.
 
-`type` is either a generic name from the tables below, or namespaced `framework<sep>Type` with the `methodSeparator` character declared in `<syntax>`. Each parameter element (`mean`, `sigma`, `min`, ...) from vocabulary is equivalent to an `option` with the same name, and `<distribution>` also accepts recursive `option*` children under the rules given for `<design>`. An example is reported here.
+`type` is either a generic name from the tables below, or namespaced `framework<sep>type` with the `methodSeparator` character declared in `<syntax>`. Each parameter element (`mean`, `sigma`, `min`, ...) from the vocabulary is equivalent to an `option` with the same name, and `<distribution>` also accepts recursive `option*` children under the rules given for `<design>`. The `categorical` distribution is parameterized by the two options `outcomes` and `probabilities`, two comma-separated arrays paired by position; the `<moments>` element is equivalent to an `option` named `moments` whose `value` is the comma-separated array of moments. An example is reported here.
 
 ```xml
 <distribution type="uqlab.Custom">
@@ -395,19 +393,19 @@ The tables in the following Sections report examples of the generic vocabulary.
 
 The following table lists the supported continuous distributions with their parameters.
 
-| `type` | Parameters |
-| --- | --- |
-| `uniform` | `min`, `max` |
-| `normal` | `mean`, `sigma` |
-| `lognormal` | `mu`, `sigma` |
-| `exponential` | `lambda` |
-| `gamma` | `a`, `b` |
-| `weibull` | `lambda`, `k` |
-| `gumbel` | `mu`, `sigma` |
-| `gumbel_min` | `mu`, `sigma` |
-| `frechet` | `alpha`, `s`, `m` |
-| `triangular` | `min`, `mode`, `max` |
-| `beta` | `min`, `max`, `alpha`, `beta` |
+| `type`        | Parameters                    | Moments |
+| ------------- | ----------------------------- | ------- |
+| `uniform`     | `min`, `max`                  | 2       |
+| `normal`      | `mean`, `sigma`               | 2       |
+| `lognormal`   | `mu`, `sigma`                 | 2       |
+| `exponential` | `lambda`                      | 1       |
+| `gamma`       | `a`, `b`                      | 2       |
+| `weibull`     | `lambda`, `k`                 | 2       |
+| `gumbel`      | `mu`, `sigma`                 | 2       |
+| `gumbel_min`  | `mu`, `sigma`                 | 2       |
+| `frechet`     | `alpha`, `s`, `m`             | 3       |
+| `triangular`  | `min`, `mode`, `max`          | 3       |
+| `beta`        | `min`, `max`, `alpha`, `beta` | 4       |
 
 An example using a named continuous `<distribution>` is presented below.
 
@@ -421,19 +419,30 @@ An example using a named continuous `<distribution>` is presented below.
 </stochastic>
 ```
 
-Instead of the default parameters, a distribution can also be specified by its moments (e.g., mean and standard deviation), given by the `<mean>` and `<std>` elements. The default parameters are then derived from them.
+Instead of the default parameters, a distribution can also be specified by its moments, given by the `<moments>` element. Its content is an array of moment values in increasing order: the first value is the mean (first moment), the second is the variance (second central moment), and any further values are higher-order central moments. The default parameters are then derived from them. For example, `<moments>1, 0.1</moments>` specifies a mean of 1 and a variance of 0.1, while `<moments>1, 0.1, 0.02</moments>` also fixes the third central moment.
+
+The `Moments` column of the tables reports the number of moments used to derive the default parameters of each distribution. Specifying more moments than reported, or moments that are mutually inconsistent (for example, a `bernoulli` whose variance differs from `p(1-p)`), over-determines the distribution: in this case the tool should warn the user. For `categorical`, `<moments>` is not supported.
+
+```xml
+<stochastic name="damping">
+    <distribution type="normal">
+        <moments>0.5, 0.05</moments>
+    </distribution>
+    <target scope="SpringMass.d"/>
+</stochastic>
+```
 
 ###### 3.8.2.1.2 Discrete `<distribution>`
 
 The following table lists the supported discrete distributions with their parameters.
-.
 
-| `type` | Parameters |
-| --- | --- |
-| `bernoulli` | `p` |
-| `binomial` | `n`, `p` |
-| `poisson` | `lambda` |
-| `geometric` | `p` |
+| `type` | Parameters | Moments |
+| ------ | ----------- | ------- |
+| `bernoulli` | `p` | 1 |
+| `binomial` | `n`, `p` | 2 |
+| `poisson` | `lambda` | 1 |
+| `geometric` | `p` | 1 |
+| `categorical` | `outcomes`, `probabilities` | not supported |
 
 An example using a named discrete `<distribution>` is presented below.
 
@@ -446,9 +455,31 @@ An example using a named discrete `<distribution>` is presented below.
 </stochastic>
 ```
 
-As for continuous distributions, a discrete distribution can also be specified by its moments, using the same `<mean>` and `<std>` elements. The default parameters are then derived from them.
+As for continuous distributions, a discrete distribution can also be specified by its moments, using the same `<moments>` array element. The default parameters are then derived from the number of moments reported in the table. Specifying more moments than needed, or moments that are mutually inconsistent, over-determines the distribution: the tool should warn the user. For `categorical`, `<moments>` is not supported and the outcomes must be declared explicitly.
 
-A discrete distribution can also be defined as `categorical`, with several `<outcome>` elements, each defined by `value` and `probability`. An example is reported below.
+A discrete distribution can also be defined as `categorical`. The outcomes and their probabilities are declared through the options `outcomes` and `probabilities`, two comma-separated arrays paired by position: the first entry of `probabilities` is the probability of the first entry of `outcomes`, and so on. The two arrays must have the same number of entries; if they do not, the tool should warn the user. Two equivalent examples are reported below.
+
+```xml
+<stochastic name="gear">
+  <distribution type="categorical">
+    <outcomes>1, 2, 3</outcomes>
+    <probabilities>0.2, 0.5, 0.3</probabilities>
+  </distribution>
+  <target scope="gearbox.ratio"/>
+</stochastic>
+```
+
+```xml
+<stochastic name="gear">
+  <distribution type="categorical">
+    <option name="outcomes" value="1, 2, 3"/>
+    <option name="probabilities" value="0.2, 0.5, 0.3"/>
+  </distribution>
+  <target scope="gearbox.ratio"/>
+</stochastic>
+```
+
+As an alternative, the outcomes can be declared with repeatable native `<outcome>` elements, each defined by the attributes `value` and `probability`. The example above can therefore also be written as follows.
 
 ```xml
 <stochastic name="gear">
@@ -463,7 +494,7 @@ A discrete distribution can also be defined as `categorical`, with several `<out
 
 ##### 3.8.2.2 `<correlated>`
 
-`<correlated>` is a grouping instruction that expresses the dependence (correlation) between stochastic parameters. One `<correlated>` element has the following fixed two-part structure.
+`<correlated>` is a grouping instruction that expresses the dependence (correlation) between stochastic parameters. It is meaningful only with designs whose samples are random draws from the joint distribution, such as `random`, `lhs` or `sobol`: with deterministic designs such as `grid`, `corners` or `file`, the samples are not random draws and the declared dependence cannot be realized. A tool should warn the user when a `<correlated>` block appears together with such a design. One `<correlated>` element has the following fixed two-part structure.
 
 - `<list>` that lists all the parameters to be correlated.
 - `<distribution>` that collects all the information regarding the correlation.
@@ -476,8 +507,8 @@ An example of `<correlated>` element definition is presented below.
     <stochastic name="R1"/>
     <stochastic name="R2"/>
   </list>
-  <distribution type="gaussian">
-    <rho>0.7</rho>
+  <distribution type="normal">
+    <rho name1="R1" name2="R2" value="0.7"/>
   </distribution>
 </correlated>
 ```
@@ -511,8 +542,8 @@ Examples of these two alternative definitions are reported below.
     <stochastic name="R1"/>
     <stochastic name="R2"/>
   </list>
-  <distribution type="gaussian">
-    <rho>0.7</rho>
+  <distribution type="normal">
+    <rho name1="R1" name2="R2" value="0.7"/>
   </distribution>
 </correlated>
 ```
@@ -535,8 +566,8 @@ Examples of these two alternative definitions are reported below.
         <target scope="generator.R"/>
     </stochastic>
   </list>
-  <distribution type="gaussian">
-    <rho>0.7</rho>
+  <distribution type="normal">
+    <rho name1="R1" name2="R2" value="0.7"/>
   </distribution>
 </correlated>
 ```
@@ -545,47 +576,41 @@ Examples of these two alternative definitions are reported below.
 
 The table below reports the vocabulary of correlation distributions with their parameters, also declared within the vocabulary.
 
-| `type` | Parameters |
-| --- | --- |
-| `independent` | none |
-| `gaussian` | `rho` or `matrix` |
-| `t` | `rho` or `matrix`, `dof` |
-| `clayton` | `theta` |
-| `frank` | `theta` |
-| `gumbel` | `theta` |
+| `type`    | Parameters                                               |
+| --------- | -------------------------------------------------------- |
+| `normal`  | `rho` (with attributes `name1`, `name2`, `value`)        |
+| `t`       | `rho` (with attributes `name1`, `name2`, `value`), `dof` |
+| `clayton` | `theta`                                                  |
+| `frank`   | `theta`                                                  |
+| `gumbel`  | `theta`                                                  |
 
 The correlation parameters from vocabulary are each equivalent to an `option` of the same name, and `option*` is allowed under the rules given for `<design>`; the `<distribution>` inside each vine `pair` follows the rules given above for `<distribution>`.
 
-Examples of correlation distributions defined with the `gaussian` type are presented below. The correlation can be specified by a single off-diagonal value, a sparse list of pairs, or the full matrix.
-
-- Gaussian distribution specifying a single off-diagonal value for two correlated parameters.
+Examples of correlation `<distribution>` declarations are presented below.
 
 ```xml
-<distribution type="gaussian">
-    <rho>0.7</rho>
-</distribution>
-```
-
-- Gaussian distribution specifying the matrix in sparse form.
-
-```xml
-<distribution type="gaussian">
+<distribution type="normal">
   <rho name1="R1" name2="R2" value="0.7"/>
   <rho name1="R1" name2="R3" value="0.4"/>
 </distribution>
 ```
 
-- Gaussian distribution specifying the full matrix.
+```xml
+<distribution type="t">
+  <rho name1="R1" name2="R2" value="0.7"/>
+  <dof>5</dof>
+</distribution>
+```
 
 ```xml
-<distribution type="gaussian">
-    <matrix>1 0.7 0.4; 0.7 1 0.2; 0.4 0.2 1</matrix>
+<distribution type="clayton">
+  <theta>2</theta>
 </distribution>
 ```
 
 ###### 3.8.2.2.3 Vine copulas (`cvine`, `dvine`, `rvine`)
 
-Vine copulas are a special case of the correlation `<distribution>`. The `type` is one of `cvine`, `dvine` or `rvine`. The vine order is the order in which the parameters appear in `<list>`, so no separate order element is needed. The pair copulas are declared tree by tree with nested `<tree>` elements, each containing `<pair>` elements. Each `<pair>` references the two involved parameters with the same empty `<stochastic name="..."/>` syntax used in `<list>`, and carries its own nested `<distribution>` with the pair copula `type` and parameters, using the same vocabulary as the correlation table above (e.g., `independent`, `gaussian` with `rho`, `t` with `rho` and `dof`, `clayton`, `frank`, `gumbel` with `theta`), plus an optional `<rotation>` child of that `<distribution>` (`0`, `90`, `180` or `270`, default `0`).
+Vine copulas are a special case of the correlation `<distribution>`. The `type` is one of `cvine`, `dvine` or `rvine`. The vine order is the order in which the parameters appear in `<list>`, so no separate order element is needed. The pair copulas are declared tree by tree with nested `<tree>` elements, each containing `<pair>` elements. Each `<pair>` references the two involved parameters with the same empty `<stochastic name="..."/>` syntax used in `<list>`, and carries its own nested `<distribution>` with the pair copula `type` and parameters, using the same vocabulary as the correlation table above (e.g., `normal` with `rho`, `t` with `rho` and `dof`, `clayton`, `frank`, `gumbel` with `theta`), plus an optional `<rotation>` child of that `<distribution>` (`0`, `90`, `180` or `270`, default `0`).
 
 ```xml
 <correlated>
@@ -616,8 +641,8 @@ Vine copulas are a special case of the correlation `<distribution>`. The `type` 
       <pair>
         <stochastic name="R2"/>
         <stochastic name="R3"/>
-        <distribution type="gaussian">
-          <rho>0.3</rho>
+        <distribution type="normal">
+          <rho name1="R2" name2="R3" value="0.3"/>
         </distribution>
       </pair>
     </tree>
@@ -629,18 +654,18 @@ Vine copulas are a special case of the correlation `<distribution>`. The `type` 
 
 A special child element of `<distribution>` is `<truncation>`. It limits the selected distribution to a closed interval, which may be bounded on one side only. `<truncation>` is allowed on any distribution, bounded or not.
 
-- For **continuous** distributions, `lower`/`upper` define the truncation interval $[x_{min}, x_{max}]$. As an alternative, `probability` and `sigma` can be used for symmetric distributions to indicate a truncation symmetric around the distribution mean $\mu$.
-  - `probability` is the probability mass retained by the truncation, a value between 0 and 1. For example, `0.997` retains the central 99.7% of a `normal` distribution, which is approximately the interval $\mu \pm 3\sigma$.
-  - `sigma` is a positive value $n$ giving the half-width of the interval in units of the standard deviation $\sigma$ of the distribution, so that the interval is $[\mu - n\sigma, \mu + n\sigma]$.
+- For **continuous** distributions, `lower`/`upper` define the truncation interval \([x_{min}, x_{max}]\). As an alternative, `probability` and `sigma` can be used for symmetric distributions to indicate a truncation symmetric around the distribution mean \(\mu\).
+  - `probability` is the probability mass retained by the truncation, a value between 0 and 1. For example, `0.997` retains the central 99.7% of a `normal` distribution, which is approximately the interval \(\mu \pm 3\sigma\).
+  - `sigma` is a positive value \(n\) giving the half-width of the interval in units of the standard deviation \(\sigma\) of the distribution, so that the interval is \([\mu - n\sigma, \mu + n\sigma]\).
 - For **discrete** distributions, `lower`/`upper` select the allowed outcomes. Outcomes outside the bounds are dropped and the remaining probabilities are renormalized.
 
-For a truncated continuous distribution with cumulative function $F$ and truncation interval $[x_{min}, x_{max}]$, a value $u$ drawn from the uniform distribution on $[0,1]$ is mapped as
+For a truncated continuous distribution with cumulative function \(F\) and truncation interval \([x_{min}, x_{max}]\), a value \(u\) drawn from the uniform distribution on \([0,1]\) is mapped as
 
 $$
 x = {F}^{-1}\left[ {F}(x_{min}) + u \cdot \left( {F}(x_{max}) - {F}(x_{min}) \right) \right].
 $$
 
-This is also valid for distributions with closed and bounded support, where $[x_{min}, x_{max}]$ is the support itself.
+This is also valid for distributions with closed and bounded support, where \([x_{min}, x_{max}]\) is the support itself.
 
 We list several examples of how `<truncation>` is declared.
 
@@ -706,8 +731,12 @@ An example of a `<signals>` definition is presented below.
 
 ```xml
 <signals>
-  <signal name="position"><target scope="SpringMass.x"/></signal>
-  <signal name="velocity"><target scope="SpringMass.v"/></signal>
+  <signal name="position">
+    <target scope="SpringMass.x"/>
+  </signal>
+  <signal name="velocity">
+    <target scope="SpringMass.v"/>
+  </signal>
 </signals>
 ```
 
@@ -718,7 +747,7 @@ In this Section, we present some examples of **MCE files**.
 ### 4.1 Minimal example with *FMI 2.0* format and *FMPy* runner
 
 ```xml
-<experiment schemaVersion="0.1.1" name="VanDerPol">
+<experiment schemaVersion="0.1.2" name="VanDerPol">
   <simulation>
     <environment>
       <format name="fmi" version="2.0"/>
@@ -755,7 +784,7 @@ In this Section, we present some examples of **MCE files**.
 ### 4.2 Example with *Modelica* format and *OMPython* runner
 
 ```xml
-<experiment schemaVersion="0.1.1" name="SpringMass">
+<experiment schemaVersion="0.1.2" name="SpringMass">
   <simulation>
     <environment>
       <format name="modelica"/>
@@ -830,7 +859,7 @@ In this Section, we present some examples of **MCE files**.
 ### 4.3 Example with *SSP* format and *OMSimulator* runner
 
 ```xml
-<experiment schemaVersion="0.1.1" name="engine">
+<experiment schemaVersion="0.1.2" name="engine">
   <simulation>
     <environment>
       <format name="ssp" version="2.0"/>
@@ -897,7 +926,7 @@ In this Section, we present some examples of **MCE files**.
 ### 4.4 Example with correlated parameters and a derived parameter
 
 ```xml
-<experiment schemaVersion="0.1.1" name="Drive">
+<experiment schemaVersion="0.1.2" name="Drive">
   <simulation>
     <environment>
       <format name="modelica"/>
@@ -940,8 +969,8 @@ In this Section, we present some examples of **MCE files**.
         <stochastic name="R1"/>
         <stochastic name="R2"/>
       </list>
-      <distribution type="gaussian">
-        <rho>0.7</rho>
+      <distribution type="normal">
+        <rho name1="R1" name2="R2" value="0.7"/>
       </distribution>
     </correlated>
     <derived name="R_total">
@@ -957,10 +986,10 @@ In this Section, we present some examples of **MCE files**.
 </experiment>
 ```
 
-### 4.5 Example with a *grid* design, a parameter-level override and a vine copula
+### 4.5 Example with a vine copula
 
 ```xml
-<experiment schemaVersion="0.1.1" name="GridDrive">
+<experiment schemaVersion="0.1.2" name="VineDrive">
   <simulation>
     <environment>
       <format name="modelica"/>
@@ -973,9 +1002,9 @@ In this Section, we present some examples of **MCE files**.
       </runner>
     </environment>
   </simulation>
-  <design method="grid">
-    <parameterSamples>4</parameterSamples>
-    <boundary>no</boundary>
+  <design method="lhs">
+    <samples>512</samples>
+    <seed>42</seed>
   </design>
   <parameters>
     <stochastic name="R1">
@@ -993,10 +1022,6 @@ In this Section, we present some examples of **MCE files**.
           <sigma>3</sigma>
         </truncation>
       </distribution>
-      <design>
-        <parameterSamples>8</parameterSamples>
-        <boundary>yes</boundary>
-      </design>
       <target scope="Drive.generator.R"/>
     </stochastic>
     <stochastic name="damping">
@@ -1035,7 +1060,7 @@ In this Section, we present some examples of **MCE files**.
 ### 4.6 Example with a co-simulation and provenance metadata
 
 ```xml
-<experiment schemaVersion="0.1.1" name="DriveCS">
+<experiment schemaVersion="0.1.2" name="DriveCS">
   <provenance>
     <author>giampa95</author>
     <date>2026-12-08</date>
@@ -1106,7 +1131,10 @@ In this Section, we present some examples of **MCE files**.
 
 ## 5. Limitations and further development
 
-- Future versions need to be better aligned with leading general-purpose Uncertainty Quantification frameworks. Examples are UQLab, OpenTURNS, UQpy, Sandia Dakota, PyTUQ, SALib, Chaospy, PyMC.
+- Future versions need to be better aligned with leading general-purpose Uncertainty Quantification (UQ) frameworks. Examples are UQLab, OpenTURNS, UQpy, Sandia Dakota, PyTUQ, SALib, Chaospy, PyMC.
+- Inside `correlated`, there is no support for `option`. The specification must be reorganized to help to support this feature. This would indirectly help to define correlated distribution for UQ frameworks.
+- Future version need to adopt `option` wherever possible.
 - Array elements are not yet specified for general model formats. Note that in *Modelica* arrays are addressed as scalars with their own syntax, e.g., as `k[2]`.
 - Generic runners, such as `python`, `c` / `c++` and `rust`, are not yet specified.
-- Vocabulary of distributions, their parameters and their use need to better specified.
+- Vocabulary of distributions, their parameters and their use need to be better specified.
+- Datatypes declaration addition needs to be discussed.
