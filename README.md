@@ -70,14 +70,14 @@ experiment                  name, schemaVersion
 │  │  ├─ design?            per-parameter overrides: parameterSamples, boundary
 │  │  └─ target+            environment?, scope
 │  ├─ copula*               grouping of marginal parameters
-│  │  ├─ list               marginal entries
+│  │  ├─ marginals          marginal entries
 │  │  └─ distribution       type, correlation parameters
 │  └─ derived*              name
 │     ├─ expression         equation
 │     └─ target+            environment?, scope
 └─ signals
    └─ signal*               name
-      └─ target             environment?, scope (only one target)
+      └─ target             environment?, scope or method (only one target)
 ```
 
 ## 3. Elements reference
