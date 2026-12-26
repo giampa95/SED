@@ -1,8 +1,8 @@
 # Simulation Experiment Description
 
-This document specifies declarative description for experiments represented by groups of simulations.
+This document specifies a declarative description for experiments represented by groups of simulations.
 
-The current version is `0.1.3`.
+The current version is `0.1.4`.
 
 ## 1. Purpose and scope
 
@@ -41,7 +41,7 @@ experiment                  name, schemaVersion
 │     ├─ resource*          type, path
 │     └─ runner             name
 │        └─ setting*        name, value
-├─ design                   method
+├─ design                   method, framework?
 │  ├─ samples?              number of runs (option "samples")
 │  ├─ parameterSamples?     levels per parameter (required when method = grid)
 │  ├─ boundary?             boundary included? (yes/no)
@@ -112,7 +112,7 @@ To conclude this Section, we present the following example of a `<provenance>` e
 
 ### 3.3 `<simulation>`
 
-`<simulation>` describes the simulation settings in which each simulation runs. It contains one or more `<environment>` elements, each declaring its model and its runner. The assumption is that the co-simulation settings are already present within the communicating models. When several `<environment>` elements are declared, the simulation settings of each `<runner>` should agree with each other, e.g., the same stop time, so that the co-simulation runs consistently.
+`<simulation>` describes the simulation settings under which each simulation runs. It contains one or more `<environment>` elements, each declaring its model and its runner. The assumption is that the co-simulation settings are already present within the communicating models. When several `<environment>` elements are declared, the simulation settings of each `<runner>` should agree with each other, e.g., the same stop time, so that the co-simulation runs consistently.
 
 #### 3.3.1 `<environment>`
 
@@ -120,7 +120,7 @@ To conclude this Section, we present the following example of a `<provenance>` e
 
 `<environment>` has the `name` attribute to identify itself. This attribute is optional when `<simulation>` contains a single `<environment>`, but it is required and unique when several are declared. `name` is used to reference an environment, e.g., by `<target>`.
 
-In the following table, we describe the default child elements.
+In the following table, we describe the child elements.
 
 | Child element | Description |
 | ----- | ---- |
@@ -195,7 +195,7 @@ To conclude this Section, we present the following example of a `<runner>` eleme
 
 ### 3.4 `<design>`
 
-`<design>` describes how the samples of the marginal parameters are generated. It has one attribute, `method`: a generic method identifier, or namespaced `framework<sep>method`, where `<sep>` is the `methodSeparator` character declared in `<syntax>`.
+`<design>` describes how the samples of the marginal parameters are generated. It has one attribute, `method` - a generic method identifier, or eventually another one called `framework` - a generic Uncertainty Quantification (UQ) framework identifier.
 
 In the following table, we describe the child elements. Each native element is equivalent to an `option` with the same name; a key may use only one spelling. When `method` is namespaced with a custom framework, all children are preferably declared as `option` elements, including those that have a native spelling such as `samples`.
 
@@ -209,7 +209,7 @@ In the following table, we describe the child elements. Each native element is e
 | `path` | Path of the design file. Required when `method` = `file`, not used otherwise. |
 | `option` | Zero or more, recursive: `name` with `value`. |
 
-With `method` = `corners`, each marginal parameter takes the lower and upper bounds of its truncation interval (or of its support, for distributions with bounded support). With `method` = `grid`, `<samples>` is not specified and `<parameterSamples>` gives the number of levels of each marginal parameter; a parameter-level `<design>` override can change the number of levels and the boundary inclusion of a single parameter. The design is the full factorial of those levels. With `method` = `file`, `samples` must equal the number of data rows and the columns must match the marginal parameter names exactly, in any order. With sequence methods, `seed` fixes the sequence and `start` with `samples` selects the first run of the sequence to use, discarding the earlier ones (burn-in); with `lhs`, `grid` or `random`, `start` does not make sense.
+With `method` = `nominal`, one single simulation is run with the nominal values of the parameters, specified as `<nominal>...</nominal>` within `distribution`. With `method` = `corners`, each marginal parameter takes the lower and upper bounds of its truncation interval (or of its support, for distributions with bounded support). With `method` = `grid`, `<samples>` is not specified and `<parameterSamples>` gives the number of levels of each marginal parameter; a parameter-level `<design>` override can change the number of levels and the boundary inclusion of a single parameter. The design is the full factorial of those levels. With `method` = `file`, `samples` must equal the number of data rows and the columns must match the marginal parameter names exactly, in any order. With sequence methods, `seed` fixes the sequence and `start` with `samples` selects the first run of the sequence to use, discarding the earlier ones (burn-in); with `lhs`, `grid` or `random`, `start` does not make sense.
 
 To conclude this Section, we present the following examples of a `<design>` element.
 
@@ -221,7 +221,7 @@ To conclude this Section, we present the following examples of a `<design>` elem
 ```
 
 ```xml
-<design method="uqlab.akmcs">
+<design framework="uqlab" method="akmcs">
     <option name="samples" value="200"/>
     <option name="max_iterations" value="50"/>
     <option name="surrogate">
@@ -251,7 +251,7 @@ In the following table, we describe the child elements.
 | `interval`      | Recording interval.                                                                                               |
 | `interpolation` | Recording interpolation, used when `interval` differs from the runner's interval. Examples are `linear` or `zoh`. |
 
-Note that these elements are useful when the user needs to save memory space.
+Note that these elements are useful when the user needs to reduce output volume and storage.
 
 To conclude this Section, we present the following example of a `<recording>` element.
 
@@ -311,7 +311,7 @@ As a side note, the `.` character is not the right choice for every model format
 
 #### 3.7.2 `<methodSeparator>` - optional
 
-The `methodSeparator` declares the character used to separate framework and method in `method` and `type` values. No default is defined; a suggested choice is `.`, as in the examples (e.g., `uqlab.akmcs`).
+The `methodSeparator` declares the character used to separate framework and method in `method` and `type` values. No default is defined; a suggested choice is `.`. An example is `uqlab.uq_createModel`.
 
 ### 3.8 `<parameters>`
 
@@ -376,11 +376,12 @@ A `<marginal>` parameter may additionally contain a `<design>` element with per-
 `type` is either a generic name from the tables below, or namespaced `framework<sep>type` with the `methodSeparator` character declared in `<syntax>`. Each parameter element (`mean`, `sigma`, `min`, ...) from the vocabulary is equivalent to an `option` with the same name, and `<distribution>` also accepts recursive `option*` children under the rules given for `<design>`. The `categorical` distribution is parameterized by the two options `outcomes` and `probabilities`, two comma-separated arrays paired by position; the `<moments>` element is equivalent to an `option` named `moments` whose `value` is the comma-separated array of moments. An example is reported here.
 
 ```xml
-<distribution type="uqlab.Custom">
-    <option name="data">
-        <option name="x" value="0, 1, 2"/>
-        <option name="F" value="0, 0.5, 1"/>
-    </option>
+<distribution type="Custom"> 
+  <!-- Inherit "uqlab.Custom", since uqlab was chosen as frameworks -->
+  <option name="data">
+      <option name="x" value="0, 1, 2"/>
+      <option name="F" value="0, 0.5, 1"/>
+  </option>
 </distribution>
 ```
 
@@ -478,28 +479,28 @@ A discrete distribution can also be defined as `categorical`. The outcomes and t
 
 ##### 3.8.2.2 `<copula>`
 
-`<copula>` is a grouping instruction that expresses the dependence (correlation) between marginal parameters. It is meaningful only with designs whose samples are random draws from the joint distribution, such as `random`, `lhs` or `sobol`: with deterministic designs such as `grid`, `corners` or `file`, the samples are not random draws and the declared dependence cannot be realized. A tool should warn the user when a `<copula>` block appears together with such a design. One `<copula>` element has the following fixed two-part structure.
+`<copula>` is a grouping instruction that expresses the dependence (correlation) between marginal parameters. It does not apply only with designs whose samples are random draws from the joint distribution, such as `random`, `lhs` or `sobol`. With deterministic designs such as `grid`, `corners` or `file`, the samples are not random draws and the declared dependence cannot be realized. A tool should warn the user when a `<copula>` block appears together with such a design. One `<copula>` element has the following fixed two-part structure.
 
-- `<list>` that lists all the parameters to be copula.
+- `<marginals>` that lists all the parameters to be coupled by the copula.
 - `<distribution>` that collects all the information regarding the correlation.
 
 An example of `<copula>` element definition is presented below.
 
 ```xml
 <copula>
-  <list>
+  <marginals>
     <marginal name="R1"/>
     <marginal name="R2"/>
-  </list>
+  </marginals>
   <distribution type="normal">
     <rho name1="R1" name2="R2" value="0.7"/>
   </distribution>
 </copula>
 ```
 
-###### 3.8.2.2.1 `<list>`
+###### 3.8.2.2.1 `<marginals>`
 
-Each entry inside `<list>` is a `<marginal>` element that can be defined in one of the following ways.
+Each entry inside `<marginals>` is a `<marginal>` element that can be defined in one of the following ways.
 
 - As a reference, with an empty `<marginal>` element that refers to a top-level declaration made earlier in `<parameters>`.
 - As a definition, with a fully specified `<marginal>` element containing its `<distribution>` and `<target>`, exactly as it would appear at top level.
@@ -522,10 +523,10 @@ Examples of these two alternative definitions are reported below.
     <target scope="generator.R"/>
 </marginal>
 <copula>
-  <list>
+  <marginals>
     <marginal name="R1"/>
     <marginal name="R2"/>
-  </list>
+  </marginals>
   <distribution type="normal">
     <rho name1="R1" name2="R2" value="0.7"/>
   </distribution>
@@ -534,7 +535,7 @@ Examples of these two alternative definitions are reported below.
 
 ```xml
 <copula>
-  <list>
+  <marginals>
     <marginal name="R1">
         <distribution type="normal">
             <mean>10</mean>
@@ -549,7 +550,7 @@ Examples of these two alternative definitions are reported below.
         </distribution>
         <target scope="generator.R"/>
     </marginal>
-  </list>
+  </marginals>
   <distribution type="normal">
     <rho name1="R1" name2="R2" value="0.7"/>
   </distribution>
@@ -568,7 +569,7 @@ The table below reports the vocabulary of correlation distributions with their p
 | `frank`   | `theta`                                                  |
 | `gumbel`  | `theta`                                                  |
 
-The correlation parameters from vocabulary are each equivalent to an `option` child with the same `name` as attribute. The `<distribution>` inside each vine `pair` follows the rules given above for `<distribution>`.
+The correlation parameters from vocabulary are each equivalent to an `option` child with the same `name` as attribute.
 
 Examples of correlation `<distribution>` declarations are presented below.
 
@@ -576,6 +577,26 @@ Examples of correlation `<distribution>` declarations are presented below.
 <distribution type="normal">
   <rho name1="R1" name2="R2" value="0.7"/>
   <rho name1="R1" name2="R3" value="0.4"/>
+</distribution>
+
+<!-- Equivalent to ... -->
+
+<distribution type="normal">
+  <option name="rho">
+    <option name1="R1" name2="R2" value="0.7"/>
+    <option name1="R1" name2="R3" value="0.4"/>
+  </option>
+</distribution>
+
+<!-- Equivalent to ... -->
+
+<distribution type="normal">
+  <option name="rho">
+    <option name1="R1" name2="R2" value="0.7"/>
+  </option>
+  <option name="rho">
+    <option name1="R1" name2="R3" value="0.4"/>
+  </option>
 </distribution>
 ```
 
@@ -592,17 +613,15 @@ Examples of correlation `<distribution>` declarations are presented below.
 </distribution>
 ```
 
-###### 3.8.2.2.3 Vine copulas (`cvine`, `dvine`, `rvine`)
-
-Vine copulas are a special case of the correlation `<distribution>`. The `type` is one of `cvine`, `dvine` or `rvine`. The vine order is the order in which the parameters appear in `<list>`, so no separate order element is needed. The pair copulas are declared tree by tree with nested `<tree>` elements, each containing `<pair>` elements. Each `<pair>` references the two involved parameters with the same empty `<marginal name="..."/>` syntax used in `<list>`, and carries its own nested `<distribution>` with the pair copula `type` and parameters, using the same vocabulary as the correlation table above (e.g., `normal` with `rho`, `t` with `rho` and `dof`, `clayton`, `frank`, `gumbel` with `theta`), plus an optional `<rotation>` child of that `<distribution>` (`0`, `90`, `180` or `270`, default `0`).
+Custom copulas can also be defined e.g., the ones not present in the vocabulary of this specification or in the vocabulary of the Uncertainty Quantification (UQ) framework. An useful case is the one of vine copulas such as *C-Vine*, *D-Vine* and *R-Vine*. An example is reported below.
 
 ```xml
 <copula>
-  <list>
+  <marginals>
     <marginal name="R1"/>
     <marginal name="R2"/>
     <marginal name="R3"/>
-  </list>
+  </marginals>
   <distribution type="cvine">
     <tree>
       <pair>
@@ -634,7 +653,93 @@ Vine copulas are a special case of the correlation `<distribution>`. The `type` 
 </copula>
 ```
 
-##### 3.8.2.3 `<truncation>`
+#### 3.8.3 `<derived>`
+
+`<derived name="...">` is a derived parameter with an `<expression>` referencing, in braces, the name of any `<constant>`, `<marginal>` or `<derived>` parameter.
+
+An example of a `<derived>` definition is presented below.
+
+```xml
+<marginal name="T_c">
+  <distribution type="normal">
+    <mean>200</mean>
+    <sigma>5</sigma>
+  </distribution>
+  <target scope="controller.Tref"/>
+</marginal>
+
+<derived name="T_k">
+  <expression>{T_c} + 273.15</expression>
+  <target scope="plant.TrefK"/>
+</derived>
+```
+
+### 3.9 `<signals>`
+
+`<signals>` is an element which lists all quantities to be recorded. Each quantity becomes a column, or a dataset, in the results, under the `name` of its `<signal>`.
+
+Every signal has a unique `name` and exactly one `<target>`. `name` is the identity of the quantity for every consumer: it becomes the column or dataset name in the results and the variable name in analysis libraries, so it must be unique across all parameters and signals.
+
+The `environment` attribute of the target names the environment the target refers to, and precedes the remaining attributes of the target. When `<simulation>` declares a single `<environment>`, it is optional and defaults to it; when several environments are declared, every target must specify one.
+
+A target takes one of two mutually exclusive forms, and exactly one of them must be present: a `scope` target, which addresses a named variable of the model, or a `method` target, which names an operation of the runner that produces the quantity.
+
+The `<recording>` element applies to all the cases.
+
+A parameter recorded as a signal is legal but constant.
+
+#### 3.9.1 `scope` targets
+
+In a `scope` target, `scope` is the full address of the variable inside the model, with the syntax described in Section 3.7.1. This is the natural choice for signal-based simulators, such as *Modelica* or *FMI* models, where every quantity of interest carries a name that the runner can read at each step.
+
+To conclude this Section, we present the following example of `<signals>` with `scope` targets.
+
+```xml
+<signals>
+  <signal name="position">
+    <target scope="SpringMass.x"/>
+  </signal>
+  <signal name="velocity">
+    <target scope="SpringMass.v"/>
+  </signal>
+</signals>
+```
+
+#### 3.9.2 `method` targets
+
+In a `method` target, the quantity of interest is not addressable by a name. This is the normal situation for field solvers, such as FEM or FVM environments, where results live on a mesh. Recording the temperature over a line, the mass flow across a section, or the von Mises stress over a body requires stating the field, the geometry on which the field is sampled, the discretization of that geometry, and possibly a reduction to a single value. These operations belong to the runner's interface, so a scope alone cannot express them.
+
+`method` selects an operation exposed by the `<runner>` of the referenced `<environment>`. A tool should warn the user when the referenced environment declares no runner able to serve the requested method.
+
+The arguments of the invocation are declared as recursive with `<option name="...">` and `<option name="..." value="...">` children of `<target>`. No native spelling is defined for them.
+
+To conclude this Section, we present the following examples of `method` targets.
+
+```xml
+<signal name="T_centerline">
+  <target environment="thermal" method="sampleLine">
+    <option name="field" value="temperature"/>
+    <option name="from" value="0,0.5,0"/>
+    <option name="to" value="1,0.5,0"/>
+    <option name="points" value="20"/>
+    <option name="interpolation" value="linear"/>
+  </target>
+</signal>
+```
+
+```xml
+<signal name="sigma_vm_max">
+  <target environment="structural" method="reduce">
+    <option name="field" value="vonMises"/>
+    <option name="region" value="body"/>
+    <option name="operator" value="max"/>
+  </target>
+</signal>
+```
+
+### 3.10 Additional features
+
+#### 3.10.1 `<truncation>` of `<distribution>`
 
 A special child element of `<distribution>` is `<truncation>`. It limits the selected distribution to a closed interval, which may be bounded on one side only. `<truncation>` is allowed on any distribution, bounded or not.
 
@@ -680,50 +785,6 @@ We list several examples of how `<truncation>` is declared.
 
 Note that this can be declared by using `option`, as already explained.
 
-#### 3.8.3 `<derived>`
-
-`<derived name="...">` is a derived parameter with an `<expression>` referencing, in braces, the name of any `<constant>`, `<marginal>` or `<derived>` parameter.
-
-An example of a `<derived>` definition is presented below.
-
-```xml
-<marginal name="T_c">
-  <distribution type="normal">
-    <mean>200</mean>
-    <sigma>5</sigma>
-  </distribution>
-  <target scope="controller.Tref"/>
-</marginal>
-
-<derived name="T_k">
-  <expression>{T_c} + 273.15</expression>
-  <target scope="plant.TrefK"/>
-</derived>
-```
-
-### 3.9 `<signals>`
-
-`<signals>` is an element which lists all signals to be recorded.
-
-Every signal has a unique `name` and exactly one `<target environment="..." scope="..."/>`.
-
-The `environment` attribute names the environment the target refers to, and precedes `scope`. When `<simulation>` declares a single `<environment>`, it is optional and defaults to it; when several environments are declared, every target must specify one.
-
-A parameter recorded as a signal is legal but constant.
-
-An example of a `<signals>` definition is presented below.
-
-```xml
-<signals>
-  <signal name="position">
-    <target scope="SpringMass.x"/>
-  </signal>
-  <signal name="velocity">
-    <target scope="SpringMass.v"/>
-  </signal>
-</signals>
-```
-
 ## 4. Examples
 
 In this Section, we present some examples of files written with the specified standard.
@@ -731,7 +792,7 @@ In this Section, we present some examples of files written with the specified st
 ### 4.1 Minimal example with *FMI 2.0* format and *FMPy* runner
 
 ```xml
-<experiment schemaVersion="0.1.3" name="VanDerPol">
+<experiment schemaVersion="0.1.4" name="VanDerPol">
   <simulation>
     <environment>
       <format name="fmi" version="2.0"/>
@@ -768,7 +829,7 @@ In this Section, we present some examples of files written with the specified st
 ### 4.2 Example with *Modelica* format and *OMPython* runner
 
 ```xml
-<experiment schemaVersion="0.1.3" name="SpringMass">
+<experiment schemaVersion="0.1.4" name="SpringMass">
   <simulation>
     <environment>
       <format name="modelica"/>
@@ -843,7 +904,7 @@ In this Section, we present some examples of files written with the specified st
 ### 4.3 Example with *SSP* format and *OMSimulator* runner
 
 ```xml
-<experiment schemaVersion="0.1.3" name="engine">
+<experiment schemaVersion="0.1.4" name="engine">
   <simulation>
     <environment>
       <format name="ssp" version="2.0"/>
@@ -910,7 +971,7 @@ In this Section, we present some examples of files written with the specified st
 ### 4.4 Example with copula parameters and a derived parameter
 
 ```xml
-<experiment schemaVersion="0.1.3" name="Drive">
+<experiment schemaVersion="0.1.4" name="Drive">
   <simulation>
     <environment>
       <format name="modelica"/>
@@ -949,10 +1010,10 @@ In this Section, we present some examples of files written with the specified st
       <target scope="Drive.generator.R"/>
     </marginal>
     <copula>
-      <list>
+      <marginals>
         <marginal name="R1"/>
         <marginal name="R2"/>
-      </list>
+      </marginals>
       <distribution type="normal">
         <rho name1="R1" name2="R2" value="0.7"/>
       </distribution>
@@ -970,81 +1031,10 @@ In this Section, we present some examples of files written with the specified st
 </experiment>
 ```
 
-### 4.5 Example with a vine copula
+### 4.5 Example with a co-simulation and provenance metadata
 
 ```xml
-<experiment schemaVersion="0.1.3" name="VineDrive">
-  <simulation>
-    <environment>
-      <format name="modelica"/>
-      <model path="./models/Drive.mo">
-        <name>Drive</name>
-      </model>
-      <runner name="OMPython">
-        <setting name="startTime" value="0"/>
-        <setting name="stopTime" value="5"/>
-      </runner>
-    </environment>
-  </simulation>
-  <design method="lhs">
-    <samples>512</samples>
-    <seed>42</seed>
-  </design>
-  <parameters>
-    <marginal name="R1">
-      <distribution type="uniform">
-        <min>8</min>
-        <max>12</max>
-      </distribution>
-      <target scope="Drive.motor.R"/>
-    </marginal>
-    <marginal name="R2">
-      <distribution type="normal">
-        <mean>20</mean>
-        <sigma>2</sigma>
-        <truncation>
-          <sigma>3</sigma>
-        </truncation>
-      </distribution>
-      <target scope="Drive.generator.R"/>
-    </marginal>
-    <marginal name="damping">
-      <distribution type="uniform">
-        <min>0.1</min>
-        <max>0.5</max>
-      </distribution>
-      <target scope="Drive.d"/>
-    </marginal>
-    <copula>
-      <list>
-        <marginal name="R1"/>
-        <marginal name="R2"/>
-      </list>
-      <distribution type="cvine">
-        <tree>
-          <pair>
-            <marginal name="R1"/>
-            <marginal name="R2"/>
-            <distribution type="clayton">
-              <theta>1.5</theta>
-            </distribution>
-          </pair>
-        </tree>
-      </distribution>
-    </copula>
-  </parameters>
-  <signals>
-    <signal name="speed">
-      <target scope="Drive.w"/>
-    </signal>
-  </signals>
-</experiment>
-```
-
-### 4.6 Example with a co-simulation and provenance metadata
-
-```xml
-<experiment schemaVersion="0.1.3" name="DriveCS">
+<experiment schemaVersion="0.1.4" name="DriveCS">
   <provenance>
     <author>giampa95</author>
     <date>2026-12-08</date>
@@ -1115,12 +1105,30 @@ In this Section, we present some examples of files written with the specified st
 
 ## 5. Limitations and further development
 
+- The use of `option` and `setting` is already clear, but it must be better defined.
 - Future versions need to be better aligned with leading general-purpose Uncertainty Quantification (UQ) frameworks. Main frameworks to support are UQLab, OpenTURNS, UQpy, Sandia Dakota, PyTUQ, SALib, Chaospy, PyMC.
-- Inside `copula`, there is no support for `option`. The specification must be reorganized to help to support this feature. This would indirectly help to define copula distribution for UQ frameworks.
-- Future versions need to adopt `option` wherever possible.
+- Future versions need to be better aligned with leading general-purpose co-simulation frameworks. Main frameworks to support are preCICE, OpenPALM.
 - Array elements are not yet specified for general model formats. Note that in *Modelica* arrays are addressed as scalars with their own syntax, e.g., as `k[2]`.
-- Generic runners, such as `python`, `c` / `c++` and `rust`, are not yet specified.
+- Generic runners, such as `python`, `c` / `c++` and `rust`, are not yet specified. They may need to specify names of at least three (3) methods: *initialize*, *step*, *terminate*.
 - Vocabulary of distributions, their parameters and their use need to be better specified.
-- Datatypes declaration addition needs to be discussed.
-- Clarify if specification should provide alternatives with other mark-up languages e.g., YAML, JSON.
+- Adoption of datatypes declarations adoption needs to be discussed.
+
+- Discuss the adoption of "nominal" `design` i.e., a single simulation with nominal values. A good name can be `nominal`. The nominal values can be specified via `nominal` children of `distribution`, or by taking the mean of the specified `distribution`.
+
+- Discuss the adoption of `design` for optimization. In this case, the user needs to declare
+  - `parameters` to optimize with their `support`,
+  - eventually `constraint` on `parameters`,
+  - values to minimize.
+
+- Adoption of generic results recording and processing needs to be better discussed.
+  - This would be well described in a Section containing general processed results, but also the contents of the current `signals` Section. This new Section can be named `processing` or `recording` - if the other Section `recording` is renamed.
+  - The user may need to extract values for each run. To make an example, for a given signal, the user may need to compute its average, peak-to-peak value, maximum and minimum values, value at given abscissa, values at given ordinate, settling (time) for a given band, rise (time) from value to value. For these values, the user may need to specify abscissa band - commonly time, but can be extended. Other processing values may need to be added. Generic processing values may need to be added via external methods e.g., *python* calls.
+  - The user may need to extract values that involes computation of results of all the runs.
+  - Note that processing can involve several nested computations.
+
+- Adoption of external data import for internal processing needs to be discussed. Import of external data can be usefull when doing *HiL to SiL* tests.
+- Discuss if `method` and `scope` attributes should be distinct for `signal`. Discuss also how `method` should be used if the Section for generic results recording and processing is implemented.
+- Some of the current recorded values are fields, not signals. Need to discuss a more appropriate name instead of `signal`.
+
 - Review SED-ML format to include additional features. Note that our format is more focused on simulations and sampling methods of Uncertainty Quantification (UQ).
+- Clarify whether the specification should provide alternatives with other mark-up languages e.g., YAML, JSON.
