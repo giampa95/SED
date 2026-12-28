@@ -2,11 +2,11 @@
 
 This document specifies a declarative description for experiments represented by groups of simulations.
 
-The current version is `0.1.4`.
+The current version is `0.1.5`.
 
 ## 1. Purpose and scope
 
-This document describes an XML-based format that states *what*, *where* and *how* to (co-)simulate model(s) under *parametrization* and *uncertainty*. In particular, it contains information on which parameters are uncertain and how they are distributed, the sampling design, and which signals to record. It contains no results.
+This document describes an XML-based format that states *what*, *where* and *how* to (co-)simulate model(s) under *parametrization* and *uncertainty*. In particular, it contains information on which parameters are uncertain and how they are distributed, the sampling design, and which results are recorded. It contains no results.
 
 The format is the contract between programs.
 
@@ -18,7 +18,7 @@ The terms used in this document are defined below.
 
 - An **environment** is one model with its format and its runner.
 - A **parameter** is a model input that the experiment sets.
-- A **signal** is a time series that the experiment records.
+- A **record** is a model output series that is recorded from experiment and its runs.
 - A **run** is one simulation with one set of parameter values.
 - A **target** is the address of a model variable.
 
@@ -46,7 +46,7 @@ experiment                  name, schemaVersion
 │  ├─ parameterSamples?     levels per parameter (required when method = grid)
 │  ├─ boundary?             boundary included? (yes/no)
 │  ├─ seed?                 seed number
-│  ├─ start?                first run of the sequence (sequences only); earlier runs are discarded (burn-in)
+│  ├─ start?                first run of the sequence (sequences only)
 │  ├─ path?                 design file (method = file)
 │  └─ option*               name, value?, or child option*
 ├─ recording?
@@ -57,26 +57,27 @@ experiment                  name, schemaVersion
 │  ├─ timeout?              maximum duration of one run, in seconds
 │  └─ parallel?             number of parallel simulations
 ├─ syntax?
-│  ├─ scopeSeparator        character to access hierarchical levels
-│  └─ methodSeparator?      character separating framework and method
+│  └─ scopeSeparator?       character to access hierarchical levels
 ├─ parameters
 │  ├─ constant*             name
 │  │  ├─ value              constant value
 │  │  └─ target+            environment?, scope
 │  ├─ marginal*             name
 │  │  ├─ distribution       type
-│  │  │  ├─ truncation?     lower, upper, probability, or sigma
-│  │  │  └─ option*         name, value?, or child option*
+│  │  │  ├─ option*         any distribution parameter (mean, sigma, ...)
+│  │  │  ├─ nominal?        nominal value
+│  │  │  └─ truncation?     truncation of distribution
 │  │  ├─ design?            per-parameter overrides: parameterSamples, boundary
 │  │  └─ target+            environment?, scope
 │  ├─ copula*               grouping of marginal parameters
 │  │  ├─ marginals          marginal entries
 │  │  └─ distribution       type, correlation parameters
+│  │  │  └─ option*         any distribution parameter (rho, ...)
 │  └─ derived*              name
 │     ├─ expression         equation
 │     └─ target+            environment?, scope
-└─ signals
-   └─ signal*               name
+└─ records
+   └─ record*               name
       └─ target             environment?, scope or method (only one target)
 ```
 
@@ -172,18 +173,15 @@ The `name` attribute selects the runner that executes the model of its `<environ
 
 Examples of runners are presented in the table below.
 
-| Runner name   | Model format | Settings                                                                    |
-| ------------- | ------------ | --------------------------------------------------------------------------- |
-| `OMPython`    | `modelica`   | `startTime`, `stopTime`, `stepSize`, `tolerance`, `solver`, ...             |
-| `Rumoca`      | `modelica`   | `t_end`, `dt`, ...                                                          |
-| `FMPy`        | `fmi`        | `start_time`, `stop_time`, `step_size`, `relative_tolerance`, `solver`, ... |
-| `OMSimulator` | `ssp`, `fmi` | `startTime`, `stopTime`, `tolerance`, ...                                   |
-| `LTspice`     | `spice`      | `tstart`, `tstop`, `tstep`, ...                                             |
-| `python`      | any          | user-defined                                                                |
-| `c` / `c++`   | any          | user-defined                                                                |
-| `rust`        | any          | user-defined                                                                |
+| Runner name           | Model format | Settings                                                                    |
+| ----------------------| ------------ | --------------------------------------------------------------------------- |
+| `OMPython`            | `modelica`   | `startTime`, `stopTime`, `stepSize`, `tolerance`, `solver`, ...             |
+| `Rumoca`              | `modelica`   | `t_end`, `dt`, ...                                                          |
+| `FMPy`                | `fmi`        | `start_time`, `stop_time`, `step_size`, `relative_tolerance`, `solver`, ... |
+| `OMSimulator`         | `ssp`, `fmi` | `startTime`, `stopTime`, `tolerance`, ...                                   |
+| `LTspice` (transient) | `spice`      | `tstart`, `tstop`, `tstep`, ...                                             |
 
-To conclude this Section, we present the following example of a `<runner>` element.
+An example of a `<runner>` element is presented below.
 
 ```xml
 <runner name="OMPython">
@@ -193,23 +191,28 @@ To conclude this Section, we present the following example of a `<runner>` eleme
 </runner>
 ```
 
+The runner can be specified by extended specifications for dynamic libraries, interpreted code, or other environments. In this case, the user need to specify
+
+- names and prototypes of  *initialize*, *step* and *terminate* functions,
+- rules to call *step* function.
+
 ### 3.4 `<design>`
 
 `<design>` describes how the samples of the marginal parameters are generated. It has one attribute, `method` - a generic method identifier, or eventually another one called `framework` - a generic Uncertainty Quantification (UQ) framework identifier.
 
-In the following table, we describe the child elements. Each native element is equivalent to an `option` with the same name; a key may use only one spelling. When `method` is namespaced with a custom framework, all children are preferably declared as `option` elements, including those that have a native spelling such as `samples`.
+In the following table, we describe the child elements. Each native element is equivalent to an `option` with the same name; a key may use only one spelling. A `method` can eventually refer to a custom framework. In this case, all children are preferably declared as `option` elements, including those that have a native spelling such as `samples`.
 
 | Child element | Description |
 | ------------------ | ----- |
-| `samples` | Number of runs. Not specified when `method` = `grid`. |
-| `parameterSamples` | Number of levels of each marginal parameter. Required when `method` = `grid`, not used otherwise. |
+| `samples` | Number of runs. Not specified when `method` is `nominal` or `grid`. |
+| `parameterSamples` | Number of levels of each marginal parameter. Required when `method` is `grid`, not used otherwise. |
 | `boundary` | `yes` or `no`. Whether the boundary points are included in the design. |
 | `seed` | Optional. Seed number. |
 | `start` | Optional. Non-negative integer indicating the first run of the sequence; earlier runs are discarded (burn-in). Only for extendable sequences. |
-| `path` | Path of the design file. Required when `method` = `file`, not used otherwise. |
+| `path` | Path of the design file. Required when `method` is `file`, not used otherwise. |
 | `option` | Zero or more, recursive: `name` with `value`. |
 
-With `method` = `nominal`, one single simulation is run with the nominal values of the parameters, specified as `<nominal>...</nominal>` within `distribution`. With `method` = `corners`, each marginal parameter takes the lower and upper bounds of its truncation interval (or of its support, for distributions with bounded support). With `method` = `grid`, `<samples>` is not specified and `<parameterSamples>` gives the number of levels of each marginal parameter; a parameter-level `<design>` override can change the number of levels and the boundary inclusion of a single parameter. The design is the full factorial of those levels. With `method` = `file`, `samples` must equal the number of data rows and the columns must match the marginal parameter names exactly, in any order. With sequence methods, `seed` fixes the sequence and `start` with `samples` selects the first run of the sequence to use, discarding the earlier ones (burn-in); with `lhs`, `grid` or `random`, `start` does not make sense.
+When `method` is `nominal`, one single simulation is run with nominal values for the parameters. Nominal values can be specified either as `<nominal>...</nominal>` within `distribution`, or as the mean for continuous distributions and median for discrete distributions. Other children are not required. When `method` is `corners`, each marginal parameter takes the lower and upper bounds of its truncation interval (or of its support, for distributions with bounded support). When `method` is `grid`, `<samples>` is not specified and `<parameterSamples>` gives the number of levels of each marginal parameter; a parameter-level `<design>` override can change the number of levels and the boundary inclusion of a single parameter. The design is the full factorial of those levels. When `method` is `file`, `samples` must equal the number of data rows and the columns must match the marginal parameter names exactly, in any order. With sequence methods, `seed` fixes the sequence and `start` with `samples` selects the first run of the sequence to use, discarding the earlier ones (burn-in); with `lhs`, `grid` or `random`, `start` does not make sense.
 
 To conclude this Section, we present the following examples of a `<design>` element.
 
@@ -292,26 +295,21 @@ An example of syntax is the following one.
 ```xml
 <syntax>
     <scopeSeparator>:</scopeSeparator>
-    <methodSeparator>.</methodSeparator>
 </syntax>
 ```
 
 #### 3.7.1 `<scopeSeparator>` - optional
 
-A **scope** is the full address of a variable inside the model. It is specified in the `<target>` of each parameter and of each signal. When several `<environment>` elements are declared, the scope is resolved within the environment referenced by the `environment` attribute of the target.
+A **scope** is the full address of a variable inside the model. It is specified in the `<target>` of each parameter and of each record. When several `<environment>` elements are declared, the scope is resolved within the environment referenced by the `environment` attribute of the target.
 
 How the model hierarchy is addressed depends on the model format.
 
 - In the *Modelica* model format, the scope is fully specified by the format's own syntax. Hierarchical internal models and variables are accessed using the `.` character, at any depth of the hierarchy. Examples are `testbench.plant.motor.mass` and `testbench.plant.k[2]`.
 - In other model formats, access to the hierarchy is not guaranteed by the format's own syntax. For this reason, a character to access a deeper hierarchical level must be defined. This is done with `scopeSeparator`.
 
-In particular, `scopeSeparator` specifies the character used to access the hierarchical levels of the model in the `scope` attributes of the targets defined in `<parameters>` and `<signals>`, for the model formats that do not provide their own hierarchical syntax. For *Modelica* targets, the scope keeps using the format's own `.` character and `scopeSeparator` does not apply.
+In particular, `scopeSeparator` specifies the character used to access the hierarchical levels of the model in the `scope` attributes of the targets defined in `<parameters>` and `<records>`, for the model formats that do not provide their own hierarchical syntax. For *Modelica* targets, the scope keeps using the format's own `.` character and `scopeSeparator` does not apply.
 
 As a side note, the `.` character is not the right choice for every model format. For example, the *SSP* model format may contain variable names with dots. For this reason, the user needs to choose an alternative `scopeSeparator`, like `:`. Using the latter, a variable `myVariable` of a component `myComponent` can be accessed as `myComponent:myVariable`. No default `scopeSeparator` is defined; it is suggested to choose a character that cannot appear in the format's variable names, like `:`. In particular, when *Modelica* environments are declared, `.` must not be chosen as `scopeSeparator`, since it conflicts with the *Modelica* scope syntax described above and would make scopes ambiguous.
-
-#### 3.7.2 `<methodSeparator>` - optional
-
-The `methodSeparator` declares the character used to separate framework and method in `method` and `type` values. No default is defined; a suggested choice is `.`. An example is `uqlab.uq_createModel`.
 
 ### 3.8 `<parameters>`
 
@@ -327,7 +325,7 @@ In addition, **`<copula>`** blocks may appear inside `<parameters>`. They group 
 
 Every parameter has a unique `name` and one or more `<target scope="..."/>`.
 
-- `name` is the identity of the input for every consumer. It becomes the column or dataset name in results and the variable name in analysis libraries, so it must be unique across all parameters and signals. No two parameters may share a target.
+- `name` is the identity of the input for every consumer. It becomes the column or dataset name in results and the variable name in analysis libraries, so it must be unique across all parameters. No two parameters may share a target.
 - `<target environment="..." scope="..."/>` elements define the locations of the values to override. The syntax of `scope` is described in the related Section.
   - A parameter with several targets applies the same value to several places.
   - Every target must exist in the model and be settable.
@@ -373,11 +371,11 @@ A `<marginal>` parameter may additionally contain a `<design>` element with per-
 
 `<distribution>` is an element which defines a distribution with its own parameters. The distribution family is selected by the `type` attribute.
 
-`type` is either a generic name from the tables below, or namespaced `framework<sep>type` with the `methodSeparator` character declared in `<syntax>`. Each parameter element (`mean`, `sigma`, `min`, ...) from the vocabulary is equivalent to an `option` with the same name, and `<distribution>` also accepts recursive `option*` children under the rules given for `<design>`. The `categorical` distribution is parameterized by the two options `outcomes` and `probabilities`, two comma-separated arrays paired by position; the `<moments>` element is equivalent to an `option` named `moments` whose `value` is the comma-separated array of moments. An example is reported here.
+`type` is either a generic name from the tables below, or any other accepted name from custom vocabulary. Each parameter element (`mean`, `sigma`, `min`, ...) from the vocabulary is equivalent to an `option` with the same name, and `<distribution>` also accepts recursive `option*` children under the rules given for `<design>`. The `categorical` distribution is parameterized by the two options `outcomes` and `probabilities`, two comma-separated arrays paired by position; the `<moments>` element is equivalent to an `option` named `moments` whose `value` is the comma-separated array of moments. An example is reported here.
 
 ```xml
 <distribution type="Custom"> 
-  <!-- Inherit "uqlab.Custom", since uqlab was chosen as frameworks -->
+  <!-- Inherit "Custom" from "uqlab", since "uqlab" was chosen as framework -->
   <option name="data">
       <option name="x" value="0, 1, 2"/>
       <option name="F" value="0, 0.5, 1"/>
@@ -479,7 +477,7 @@ A discrete distribution can also be defined as `categorical`. The outcomes and t
 
 ##### 3.8.2.2 `<copula>`
 
-`<copula>` is a grouping instruction that expresses the dependence (correlation) between marginal parameters. It does not apply only with designs whose samples are random draws from the joint distribution, such as `random`, `lhs` or `sobol`. With deterministic designs such as `grid`, `corners` or `file`, the samples are not random draws and the declared dependence cannot be realized. A tool should warn the user when a `<copula>` block appears together with such a design. One `<copula>` element has the following fixed two-part structure.
+`<copula>` is a grouping instruction that expresses the dependence (correlation) between marginal parameters. It applies only with designs whose samples are random draws from the joint distribution, such as `random`, `lhs` or `sobol`. With deterministic designs such as `grid`, `corners` or `file`, the samples are not random draws and the declared dependence cannot be realized. A tool should warn the user when a `<copula>` block appears together with such a design. One `<copula>` element has the following fixed two-part structure.
 
 - `<marginals>` that lists all the parameters to be coupled by the copula.
 - `<distribution>` that collects all the information regarding the correlation.
@@ -613,7 +611,7 @@ Examples of correlation `<distribution>` declarations are presented below.
 </distribution>
 ```
 
-Custom copulas can also be defined e.g., the ones not present in the vocabulary of this specification or in the vocabulary of the Uncertainty Quantification (UQ) framework. An useful case is the one of vine copulas such as *C-Vine*, *D-Vine* and *R-Vine*. An example is reported below.
+Custom copulas can also be defined e.g., the ones not present in the vocabulary of this specification or in the vocabulary of the Uncertainty Quantification (UQ) framework. A useful case is the one of vine copulas such as *C-Vine*, *D-Vine* and *R-Vine*. An example is reported below.
 
 ```xml
 <copula>
@@ -674,11 +672,11 @@ An example of a `<derived>` definition is presented below.
 </derived>
 ```
 
-### 3.9 `<signals>`
+### 3.9 `<records>`
 
-`<signals>` is an element which lists all quantities to be recorded. Each quantity becomes a column, or a dataset, in the results, under the `name` of its `<signal>`.
+`<records>` is an element which lists all quantities to be recorded. Each quantity becomes a column, or a dataset, in the results, under the `name` of its `<record>`.
 
-Every signal has a unique `name` and exactly one `<target>`. `name` is the identity of the quantity for every consumer: it becomes the column or dataset name in the results and the variable name in analysis libraries, so it must be unique across all parameters and signals.
+Every record has a unique `name` and exactly one `<target>`. `name` is the identity of the quantity for every consumer: it becomes the column or dataset name in the results and the variable name in analysis libraries, so it must be unique across all records.
 
 The `environment` attribute of the target names the environment the target refers to, and precedes the remaining attributes of the target. When `<simulation>` declares a single `<environment>`, it is optional and defaults to it; when several environments are declared, every target must specify one.
 
@@ -686,23 +684,21 @@ A target takes one of two mutually exclusive forms, and exactly one of them must
 
 The `<recording>` element applies to all the cases.
 
-A parameter recorded as a signal is legal but constant.
-
 #### 3.9.1 `scope` targets
 
 In a `scope` target, `scope` is the full address of the variable inside the model, with the syntax described in Section 3.7.1. This is the natural choice for signal-based simulators, such as *Modelica* or *FMI* models, where every quantity of interest carries a name that the runner can read at each step.
 
-To conclude this Section, we present the following example of `<signals>` with `scope` targets.
+To conclude this Section, we present the following example of `<records>` with `scope` targets.
 
 ```xml
-<signals>
-  <signal name="position">
+<records>
+  <record name="position">
     <target scope="SpringMass.x"/>
-  </signal>
-  <signal name="velocity">
+  </record>
+  <record name="velocity">
     <target scope="SpringMass.v"/>
-  </signal>
-</signals>
+  </record>
+</records>
 ```
 
 #### 3.9.2 `method` targets
@@ -716,7 +712,7 @@ The arguments of the invocation are declared as recursive with `<option name="..
 To conclude this Section, we present the following examples of `method` targets.
 
 ```xml
-<signal name="T_centerline">
+<record name="T_centerline">
   <target environment="thermal" method="sampleLine">
     <option name="field" value="temperature"/>
     <option name="from" value="0,0.5,0"/>
@@ -724,17 +720,17 @@ To conclude this Section, we present the following examples of `method` targets.
     <option name="points" value="20"/>
     <option name="interpolation" value="linear"/>
   </target>
-</signal>
+</record>
 ```
 
 ```xml
-<signal name="sigma_vm_max">
+<record name="sigma_vm_max">
   <target environment="structural" method="reduce">
     <option name="field" value="vonMises"/>
     <option name="region" value="body"/>
     <option name="operator" value="max"/>
   </target>
-</signal>
+</record>
 ```
 
 ### 3.10 Additional features
@@ -792,7 +788,7 @@ In this Section, we present some examples of files written with the specified st
 ### 4.1 Minimal example with *FMI 2.0* format and *FMPy* runner
 
 ```xml
-<experiment schemaVersion="0.1.4" name="VanDerPol">
+<experiment schemaVersion="0.1.5" name="VanDerPol">
   <simulation>
     <environment>
       <format name="fmi" version="2.0"/>
@@ -818,18 +814,18 @@ In this Section, we present some examples of files written with the specified st
       <target scope="mu"/>
     </marginal>
   </parameters>
-  <signals>
-    <signal name="x0">
+  <records>
+    <record name="x0">
       <target scope="x0"/>
-    </signal>
-  </signals>
+    </record>
+  </records>
 </experiment>
 ```
 
 ### 4.2 Example with *Modelica* format and *OMPython* runner
 
 ```xml
-<experiment schemaVersion="0.1.4" name="SpringMass">
+<experiment schemaVersion="0.1.5" name="SpringMass">
   <simulation>
     <environment>
       <format name="modelica"/>
@@ -890,21 +886,21 @@ In this Section, we present some examples of files written with the specified st
       <target scope="SpringMass.w"/>
     </constant>
   </parameters>
-  <signals>
-    <signal name="position">
+  <records>
+    <record name="position">
       <target scope="SpringMass.x"/>
-    </signal>
-    <signal name="velocity">
+    </record>
+    <record name="velocity">
       <target scope="SpringMass.v"/>
-    </signal>
-  </signals>
+    </record>
+  </records>
 </experiment>
 ```
 
 ### 4.3 Example with *SSP* format and *OMSimulator* runner
 
 ```xml
-<experiment schemaVersion="0.1.4" name="engine">
+<experiment schemaVersion="0.1.5" name="engine">
   <simulation>
     <environment>
       <format name="ssp" version="2.0"/>
@@ -957,21 +953,21 @@ In this Section, we present some examples of files written with the specified st
       <target scope="ball:g"/>
     </marginal>
   </parameters>
-  <signals>
-    <signal name="height">
+  <records>
+    <record name="height">
       <target scope="ball:h"/>
-    </signal>
-    <signal name="oscillator_x0">
+    </record>
+    <record name="oscillator_x0">
       <target scope="oscillator:x0"/>
-    </signal>
-  </signals>
+    </record>
+  </records>
 </experiment>
 ```
 
 ### 4.4 Example with copula parameters and a derived parameter
 
 ```xml
-<experiment schemaVersion="0.1.4" name="Drive">
+<experiment schemaVersion="0.1.5" name="Drive">
   <simulation>
     <environment>
       <format name="modelica"/>
@@ -1023,18 +1019,18 @@ In this Section, we present some examples of files written with the specified st
       <target scope="Drive.Rtot"/>
     </derived>
   </parameters>
-  <signals>
-    <signal name="speed">
+  <records>
+    <record name="speed">
       <target scope="Drive.w"/>
-    </signal>
-  </signals>
+    </record>
+  </records>
 </experiment>
 ```
 
 ### 4.5 Example with a co-simulation and provenance metadata
 
 ```xml
-<experiment schemaVersion="0.1.4" name="DriveCS">
+<experiment schemaVersion="0.1.5" name="DriveCS">
   <provenance>
     <author>giampa95</author>
     <date>2026-12-08</date>
@@ -1095,40 +1091,39 @@ In this Section, we present some examples of files written with the specified st
       <target environment="plant" scope="Drive.Rtot"/>
     </derived>
   </parameters>
-  <signals>
-    <signal name="speed">
+  <records>
+    <record name="speed">
       <target environment="plant" scope="Drive.w"/>
-    </signal>
-  </signals>
+    </record>
+  </records>
 </experiment>
 ```
 
 ## 5. Limitations and further development
 
-- The use of `option` and `setting` is already clear, but it must be better defined.
+- The use of `option` and `setting` must be better specified.
+
 - Future versions need to be better aligned with leading general-purpose Uncertainty Quantification (UQ) frameworks. Main frameworks to support are UQLab, OpenTURNS, UQpy, Sandia Dakota, PyTUQ, SALib, Chaospy, PyMC.
 - Future versions need to be better aligned with leading general-purpose co-simulation frameworks. Main frameworks to support are preCICE, OpenPALM.
-- Array elements are not yet specified for general model formats. Note that in *Modelica* arrays are addressed as scalars with their own syntax, e.g., as `k[2]`.
-- Generic runners, such as `python`, `c` / `c++` and `rust`, are not yet specified. They may need to specify names of at least three (3) methods: *initialize*, *step*, *terminate*.
-- Vocabulary of distributions, their parameters and their use need to be better specified.
-- Adoption of datatypes declarations adoption needs to be discussed.
 
-- Discuss the adoption of "nominal" `design` i.e., a single simulation with nominal values. A good name can be `nominal`. The nominal values can be specified via `nominal` children of `distribution`, or by taking the mean of the specified `distribution`.
+- Array elements are not yet specified for general model formats. Note that in *Modelica* arrays are addressed as scalars with their own syntax, e.g., as `k[2]`.
+
+- Vocabulary of distributions, their parameters and their use need to be better specified.
+- Adoption of datatypes declarations needs to be discussed.
 
 - Discuss the adoption of `design` for optimization. In this case, the user needs to declare
   - `parameters` to optimize with their `support`,
   - eventually `constraint` on `parameters`,
   - values to minimize.
 
-- Adoption of generic results recording and processing needs to be better discussed.
-  - This would be well described in a Section containing general processed results, but also the contents of the current `signals` Section. This new Section can be named `processing` or `recording` - if the other Section `recording` is renamed.
-  - The user may need to extract values for each run. To make an example, for a given signal, the user may need to compute its average, peak-to-peak value, maximum and minimum values, value at given abscissa, values at given ordinate, settling (time) for a given band, rise (time) from value to value. For these values, the user may need to specify abscissa band - commonly time, but can be extended. Other processing values may need to be added. Generic processing values may need to be added via external methods e.g., *python* calls.
-  - The user may need to extract values that involes computation of results of all the runs.
-  - Note that processing can involve several nested computations.
+- Adoption of additional features for `records` Section need to be discussed.
+  - The user may need to extract values for each run. To make an example, for a given record, the user may need to compute its average, peak-to-peak value, maximum and minimum values, value at given abscissa, values at given ordinate, settling (time) for a given band, rise (time) from value to value. For these values, the user may need to specify abscissa band - commonly time, but can be extended. Other processing values may need to be added. Generic processing may need to be added via external methods e.g., *python* calls. Generic processing may involve nested computations.
+  - The user may need to extract values that involves computation of results of all the runs.
 
-- Adoption of external data import for internal processing needs to be discussed. Import of external data can be usefull when doing *HiL to SiL* tests.
-- Discuss if `method` and `scope` attributes should be distinct for `signal`. Discuss also how `method` should be used if the Section for generic results recording and processing is implemented.
-- Some of the current recorded values are fields, not signals. Need to discuss a more appropriate name instead of `signal`.
+- Adoption of external data import for internal processing needs to be discussed. Import of external data can be useful when doing *HiL to SiL* tests.
+
+- Discuss if `method` and `scope` attributes should be distinct for `record`. Discuss also how `method` should be used if the Section for generic results recording and processing is implemented.
 
 - Review SED-ML format to include additional features. Note that our format is more focused on simulations and sampling methods of Uncertainty Quantification (UQ).
+
 - Clarify whether the specification should provide alternatives with other mark-up languages e.g., YAML, JSON.
